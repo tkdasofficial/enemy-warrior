@@ -45,20 +45,26 @@ function useMats() {
 }
 type Mats = ReturnType<typeof useMats>;
 
-/** Attachable sword. Origin = centre of the grip; blade runs along +Y, edges face ±Z. */
+/** Attachable sword. Origin = centre of the (two-hand) grip; blade runs along +Y, edges face ±Z. */
+export const GRIP_TOP = 1.8 * u; // where the sword hand closes (socket offset)
+export const GRIP_LOW = -2.2 * u; // where the off hand closes
 export function Sword({ m }: { m: Mats }) {
   return (
     <group>
-      <Box p={[0, 0, 0]} s={[1.2 * u, 5 * u, 1.2 * u]} m={m.grip} />
-      <Box p={[0, -3 * u, 0]} s={[1.8 * u, 1.4 * u, 1.8 * u]} m={m.gold} />
-      <Box p={[0, 3 * u, 0]} s={[7 * u, 1.2 * u, 1.4 * u]} m={m.gold} />
-      <Box p={[0, 3 * u, 0.75 * u]} s={[1 * u, 1 * u, 0.2 * u]} m={m.gem} />
-      <Box p={[0, 11.5 * u, 0]} s={[0.5 * u, 16 * u, 2.2 * u]} m={m.blade} />
-      <Box p={[0, 11.5 * u, 0]} s={[0.6 * u, 15 * u, 0.6 * u]} m={m.edge} />
-      <Box p={[0, 20 * u, 0]} s={[0.5 * u, 1.5 * u, 1.2 * u]} m={m.blade} />
+      <Box p={[0, 0, 0]} s={[1.2 * u, 8 * u, 1.2 * u]} m={m.grip} />
+      <Box p={[0, -4.6 * u, 0]} s={[1.8 * u, 1.4 * u, 1.8 * u]} m={m.gold} />
+      <Box p={[0, 4.6 * u, 0]} s={[7 * u, 1.2 * u, 1.4 * u]} m={m.gold} />
+      <Box p={[0, 4.6 * u, 0.75 * u]} s={[1 * u, 1 * u, 0.2 * u]} m={m.gem} />
+      <Box p={[0, 13.2 * u, 0]} s={[0.5 * u, 16 * u, 2.2 * u]} m={m.blade} />
+      <Box p={[0, 13.2 * u, 0]} s={[0.6 * u, 15 * u, 0.6 * u]} m={m.edge} />
+      <Box p={[0, 21.7 * u, 0]} s={[0.5 * u, 1.5 * u, 1.2 * u]} m={m.blade} />
     </group>
   );
 }
+
+const _t = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _down = new THREE.Vector3(0, -1, 0);
+const OFF_SHOULDER = new THREE.Vector3(-6 * u, 11 * u, 0);
+const FIST = 10 * u; // shoulder pivot -> fist centre
 
 /** Blocky Enemy. Reads poseRef every frame; knows nothing about which clip is playing. */
 export function EnemyModel({ poseRef }: { poseRef: RefObject<Pose> }) {
@@ -83,6 +89,21 @@ export function EnemyModel({ poseRef }: { poseRef: RefObject<Pose> }) {
     if (handSocket.current) {
       handSocket.current.visible = p.socket === "hand";
       handSocket.current.rotation.set(p.swordRx, 0, p.swordRz);
+    }
+    // Two-handed grip: aim the off arm so its fist lands on the lower grip.
+    if (p.socket === "hand" && p.twoHand > 0.001 && handSocket.current) {
+      root.current.updateMatrixWorld(true);
+      _t.set(0, GRIP_LOW - GRIP_TOP, 0);
+      handSocket.current.localToWorld(_t);
+      hips.current.worldToLocal(_t);
+      _s.copy(_t).sub(OFF_SHOULDER);
+      const reach = _s.length();
+      _q.setFromUnitVectors(_down, _s.normalize());
+      armL.current.quaternion.slerp(_q, Math.min(p.twoHand, 1));
+      // pull the fist in if the grip is closer than full arm length
+      armL.current.scale.y = THREE.MathUtils.lerp(1, Math.min(Math.max(reach / FIST, 0.6), 1), Math.min(p.twoHand, 1));
+    } else {
+      armL.current.scale.y = 1;
     }
     if (backSword.current) backSword.current.visible = p.socket === "back";
     if (groundSword.current) groundSword.current.visible = p.socket === "ground";
@@ -132,7 +153,7 @@ export function EnemyModel({ poseRef }: { poseRef: RefObject<Pose> }) {
           {arm(armL, -1)}
           {arm(armR, 1,
             <group ref={handSocket} position={[0, -10 * u, 0]}>
-              <Sword m={m} />
+              <group position={[0, -GRIP_TOP, 0]}><Sword m={m} /></group>
             </group>,
           )}
           <group ref={head} position={[0, 12 * u, 0]}>

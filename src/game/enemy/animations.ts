@@ -11,6 +11,7 @@ export const NUM_KEYS = [
   "armRRx", "armRRy", "armRRz",
   "legLRx", "legRRx",
   "swordRx", "swordRz",
+  "twoHand", // 0..1: off-hand reaches for the grip (IK in EnemyModel)
 ] as const;
 export type NumKey = (typeof NUM_KEYS)[number];
 export type Pose = Record<NumKey, number> & { socket: SwordSocket };
@@ -18,21 +19,21 @@ export type Pose = Record<NumKey, number> & { socket: SwordSocket };
 export const BASE_POSE: Pose = {
   rootY: 0, rootRx: 0, hipsY: 0, hipsRx: 0, hipsRy: 0, headRx: 0, headRy: 0,
   armLRx: 0, armLRy: 0, armLRz: 0, armRRx: 0, armRRy: 0, armRRz: 0,
-  legLRx: 0, legRRx: 0, swordRx: Math.PI / 2, swordRz: 0, socket: "back",
+  legLRx: 0, legRRx: 0, swordRx: Math.PI / 2, swordRz: 0, twoHand: 0, socket: "back",
 };
 const P = (p: Partial<Pose>, from: Pose = BASE_POSE): Pose => ({ ...from, ...p });
 
 /** Both hands on the hilt, blade raised upward. */
 export const COMBAT_POSE = P({
   socket: "hand", armRRx: -1.9, armRRz: -0.45, armLRx: -1.9, armLRz: 0.45,
-  swordRx: Math.PI / 2, swordRz: 0.45, legLRx: -0.3, legRRx: 0.25, hipsY: -0.04, hipsRx: 0.05,
+  twoHand: 1, swordRx: Math.PI / 2, swordRz: 0.45, legLRx: -0.3, legRRx: 0.25, hipsY: -0.04, hipsRx: 0.05,
 });
 /** One hand, blade pointed down and forward. */
 export const LOWERED_POSE = P({
   socket: "hand", armRRx: -0.35, armRRz: 0.05, swordRx: 2.5, armLRx: -0.15, armLRz: 0.1, hipsRx: 0.08,
 });
 const OVER_SHOULDER = P({ armRRx: -2.9, armRRz: 0.35, headRy: 0.25, armLRx: -0.2 });
-const SLASH_LOW = P({ armRRx: -0.6, armLRx: -0.6, hipsRx: 0.3, legLRx: -0.6, legRRx: 0.4, hipsY: -0.1 }, COMBAT_POSE);
+const SLASH_LOW = P({ armRRx: -0.55, armLRx: -0.6, swordRx: 2.45, hipsRx: 0.3, legLRx: -0.6, legRRx: 0.4, hipsY: -0.1 }, COMBAT_POSE);
 
 export interface Key { t: number; pose: Pose } // t normalised 0..1
 export interface Clip { id: string; label: string; duration: number; loop: boolean; keys: Key[] }
@@ -58,26 +59,38 @@ export const CLIPS: Clip[] = [
     K(0, BASE_POSE),
     K(0.35, OVER_SHOULDER),
     K(0.4, P({ socket: "hand", swordRx: Math.PI / 2 }, OVER_SHOULDER)),
-    K(0.7, P({ socket: "hand", armRRx: -1.6, armRRz: -0.2, armLRx: -0.8, armLRz: 0.3 })),
+    K(0.7, P({ socket: "hand", armRRx: -1.6, armRRz: -0.2, armLRx: -0.8, armLRz: 0.3, twoHand: 0.4 })),
     K(1, COMBAT_POSE),
   ] },
-  { id: "slash1", label: "Slash 1 (Overhead)", duration: 0.9, loop: false, keys: [
+  { id: "slash1", label: "Slash 1 (Overhead)", duration: 1.0, loop: false, keys: [
     K(0, COMBAT_POSE),
-    K(0.35, P({ armRRx: -2.9, armLRx: -2.9, hipsRx: -0.12, headRx: -0.1 }, COMBAT_POSE)),
-    K(0.55, SLASH_LOW),
+    // wind-up: blade cocked up and back over the head
+    K(0.35, P({ armRRx: -2.5, armLRx: -2.5, swordRx: 1.4, hipsRx: -0.12, headRx: -0.1, legLRx: -0.2, legRRx: 0.3 }, COMBAT_POSE)),
+    K(0.42, P({ armRRx: -2.6, armLRx: -2.6, swordRx: 1.35, hipsRx: -0.14, headRx: -0.12, legLRx: -0.2, legRRx: 0.3 }, COMBAT_POSE)),
+    // fast chop down, wrists snap so the blade follows through forward
+    K(0.58, P({ armRRx: -0.9, armLRx: -0.9, swordRx: 2.2, hipsRx: 0.25, legLRx: -0.55, legRRx: 0.4, hipsY: -0.08 }, COMBAT_POSE)),
+    K(0.7, SLASH_LOW),
     K(1, SLASH_LOW),
   ] },
-  { id: "slash2", label: "Slash 2 (Diagonal)", duration: 0.9, loop: false, keys: [
+  { id: "slash2", label: "Slash 2 (Diagonal)", duration: 1.0, loop: false, keys: [
     K(0, COMBAT_POSE),
-    K(0.35, P({ armRRx: -2.6, armLRx: -2.6, hipsRy: 0.7, headRy: -0.3 }, COMBAT_POSE)),
-    K(0.55, P({ armRRx: -0.8, armLRx: -0.8, hipsRy: -0.7, hipsRx: 0.25, legLRx: -0.5, legRRx: 0.4 }, COMBAT_POSE)),
-    K(1, P({ armRRx: -0.8, armLRx: -0.8, hipsRy: -0.6, hipsRx: 0.2, legLRx: -0.5, legRRx: 0.4 }, COMBAT_POSE)),
+    // wind-up high over the sword-side shoulder
+    K(0.35, P({ armRRx: -2.4, armRRz: -0.9, armLRx: -2.4, swordRx: 1.5, swordRz: 0.9, hipsRy: 0.6, headRy: -0.25, legRRx: 0.35 }, COMBAT_POSE)),
+    K(0.42, P({ armRRx: -2.45, armRRz: -0.95, armLRx: -2.45, swordRx: 1.45, swordRz: 0.95, hipsRy: 0.65, headRy: -0.3, legRRx: 0.35 }, COMBAT_POSE)),
+    // cut across the body to the opposite hip
+    K(0.6, P({ armRRx: -0.8, armRRz: 0.15, armLRx: -0.8, swordRx: 2.3, swordRz: -0.2, hipsRy: -0.65, hipsRx: 0.22, headRy: 0.2, legLRx: -0.5, legRRx: 0.4, hipsY: -0.06 }, COMBAT_POSE)),
+    K(0.72, P({ armRRx: -0.65, armRRz: 0.2, armLRx: -0.65, swordRx: 2.45, swordRz: -0.25, hipsRy: -0.7, hipsRx: 0.25, headRy: 0.2, legLRx: -0.5, legRRx: 0.4, hipsY: -0.08 }, COMBAT_POSE)),
+    K(1, P({ armRRx: -0.65, armRRz: 0.2, armLRx: -0.65, swordRx: 2.45, swordRz: -0.25, hipsRy: -0.7, hipsRx: 0.25, headRy: 0.2, legLRx: -0.5, legRRx: 0.4, hipsY: -0.08 }, COMBAT_POSE)),
   ] },
-  { id: "slash3", label: "Slash 3 (Sweep)", duration: 1.0, loop: false, keys: [
+  { id: "slash3", label: "Slash 3 (Sweep)", duration: 1.1, loop: false, keys: [
     K(0, COMBAT_POSE),
-    K(0.3, P({ armRRx: -1.5, armLRx: -1.5, swordRx: 0.25, hipsRy: 1.1, headRy: -0.5, hipsY: -0.08 }, COMBAT_POSE)),
-    K(0.6, P({ armRRx: -1.5, armLRx: -1.5, swordRx: 0.25, hipsRy: -1.2, headRy: 0.4, hipsY: -0.1, legLRx: -0.5 }, COMBAT_POSE)),
-    K(1, P({ armRRx: -1.4, armLRx: -1.4, swordRx: 0.3, hipsRy: -1.1, hipsY: -0.1, legLRx: -0.5 }, COMBAT_POSE)),
+    // arms level, blade pointed forward, torso coiled to the sword side
+    K(0.35, P({ armRRx: -1.45, armLRx: -1.45, swordRx: 2.85, swordRz: 0.35, hipsRy: 1.15, headRy: -0.6, hipsY: -0.08, legRRx: 0.35 }, COMBAT_POSE)),
+    K(0.42, P({ armRRx: -1.45, armLRx: -1.45, swordRx: 2.85, swordRz: 0.35, hipsRy: 1.2, headRy: -0.65, hipsY: -0.08, legRRx: 0.35 }, COMBAT_POSE)),
+    // uncoil: level horizontal sweep through the front
+    K(0.62, P({ armRRx: -1.5, armLRx: -1.5, swordRx: 2.85, swordRz: 0.35, hipsRy: -1.2, headRy: 0.45, hipsY: -0.1, legLRx: -0.5, legRRx: 0.2 }, COMBAT_POSE)),
+    K(0.74, P({ armRRx: -1.4, armLRx: -1.4, swordRx: 2.8, swordRz: 0.35, hipsRy: -1.3, headRy: 0.5, hipsY: -0.1, legLRx: -0.5, legRRx: 0.2 }, COMBAT_POSE)),
+    K(1, P({ armRRx: -1.4, armLRx: -1.4, swordRx: 2.8, swordRz: 0.35, hipsRy: -1.3, headRy: 0.5, hipsY: -0.1, legLRx: -0.5, legRRx: 0.2 }, COMBAT_POSE)),
   ] },
   { id: "recover", label: "Attack Recovery", duration: 0.8, loop: false, keys: [
     K(0, SLASH_LOW),
@@ -167,6 +180,8 @@ export class AnimationPlayer {
     this.playing = true;
   }
   pause() { this.playing = false; }
+  /** Jump to a normalised point (0..1) in the current clip, without blending. */
+  seek(n: number) { this.time = Math.min(Math.max(n, 0), 1) * this.clip.duration; this.from = null; this.pose = sampleClip(this.clip, this.time); }
   reset() { this.time = 0; this.from = null; this.pose = sampleClip(this.clip, 0); }
   get finished() { return !this.clip.loop && this.time >= this.clip.duration; }
   get progress() { return this.clip.loop ? (this.time % this.clip.duration) / this.clip.duration : Math.min(this.time / this.clip.duration, 1); }
