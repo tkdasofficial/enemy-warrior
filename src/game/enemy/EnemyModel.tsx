@@ -63,20 +63,35 @@ export function Sword({ m }: { m: Mats }) {
 }
 
 const _t = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _down = new THREE.Vector3(0, -1, 0);
-const OFF_SHOULDER = new THREE.Vector3(-6 * u, 11 * u, 0);
-const FIST = 10 * u; // shoulder pivot -> fist centre
+const _e = new THREE.Vector3(), _pole = new THREE.Vector3();
+export const SHOULDER_Y = 11 * u;
+export const UPPER_ARM = 5 * u; // shoulder pivot -> elbow pivot
+export const FOREARM = 5 * u; // elbow pivot -> fist centre
+export const THIGH = 6 * u; // hip pivot -> knee pivot
+const OFF_SHOULDER = new THREE.Vector3(-6 * u, SHOULDER_Y, 0);
+const OFF_POLE = new THREE.Vector3(-1, -0.7, -0.4).normalize(); // elbow points out/down/back
 
 /** Blocky Enemy. Reads poseRef every frame; knows nothing about which clip is playing. */
 export function EnemyModel({ poseRef }: { poseRef: RefObject<Pose> }) {
   const m = useMats();
   const root = useRef<THREE.Group>(null), hips = useRef<THREE.Group>(null), head = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null), armR = useRef<THREE.Group>(null);
+  const foreL = useRef<THREE.Group>(null), foreR = useRef<THREE.Group>(null);
   const legL = useRef<THREE.Group>(null), legR = useRef<THREE.Group>(null);
+  const shinL = useRef<THREE.Group>(null), shinR = useRef<THREE.Group>(null), cape = useRef<THREE.Group>(null);
   const handSocket = useRef<THREE.Group>(null), backSword = useRef<THREE.Group>(null), groundSword = useRef<THREE.Group>(null);
 
   useFrame(() => {
     const p = poseRef.current;
     if (!p || !root.current || !hips.current || !head.current || !armL.current || !armR.current || !legL.current || !legR.current) return;
+    if (!foreL.current || !foreR.current || !shinL.current || !shinR.current) return;
+    foreL.current.rotation.set(p.elbowL, 0, 0);
+    foreR.current.rotation.set(p.elbowR, 0, 0);
+    shinL.current.rotation.x = p.kneeL;
+    shinR.current.rotation.x = p.kneeR;
+    legL.current.position.y = 12 * u + p.hipsY;
+    legR.current.position.y = 12 * u + p.hipsY;
+    if (cape.current) cape.current.rotation.x = p.cape;
     root.current.position.y = p.rootY;
     root.current.rotation.x = p.rootRx;
     hips.current.position.y = 12 * u + p.hipsY;
@@ -96,43 +111,60 @@ export function EnemyModel({ poseRef }: { poseRef: RefObject<Pose> }) {
       _t.set(0, GRIP_LOW - GRIP_TOP, 0);
       handSocket.current.localToWorld(_t);
       hips.current.worldToLocal(_t);
+      // two-bone IK (shoulder -> elbow -> fist), elbow bent toward OFF_POLE
       _s.copy(_t).sub(OFF_SHOULDER);
-      const reach = _s.length();
-      _q.setFromUnitVectors(_down, _s.normalize());
-      armL.current.quaternion.slerp(_q, Math.min(p.twoHand, 1));
-      // pull the fist in if the grip is closer than full arm length
-      armL.current.scale.y = THREE.MathUtils.lerp(1, Math.min(Math.max(reach / FIST, 0.6), 1), Math.min(p.twoHand, 1));
-    } else {
-      armL.current.scale.y = 1;
+      const d = Math.min(_s.length(), (UPPER_ARM + FOREARM) * 0.999);
+      _s.normalize();
+      const along = (d * d + UPPER_ARM * UPPER_ARM - FOREARM * FOREARM) / (2 * d);
+      const side = Math.sqrt(Math.max(UPPER_ARM * UPPER_ARM - along * along, 0));
+      _pole.copy(OFF_POLE).addScaledVector(_s, -OFF_POLE.dot(_s)).normalize();
+      _e.copy(OFF_SHOULDER).addScaledVector(_s, along).addScaledVector(_pole, side);
+      const w = Math.min(p.twoHand, 1);
+      _q.setFromUnitVectors(_down, _e.clone().sub(OFF_SHOULDER).normalize());
+      armL.current.quaternion.slerp(_q, w);
+      armL.current.updateMatrixWorld(true);
+      // forearm: aim from elbow at the grip, in upper-arm space
+      hips.current.localToWorld(_t);
+      armL.current.worldToLocal(_t);
+      _t.y += UPPER_ARM;
+      _q.setFromUnitVectors(_down, _t.normalize());
+      foreL.current.quaternion.slerp(_q, w);
     }
     if (backSword.current) backSword.current.visible = p.socket === "back";
     if (groundSword.current) groundSword.current.visible = p.socket === "ground";
   });
 
-  const leg = (r: RefObject<THREE.Group | null>, x: number) => (
+  const leg = (r: RefObject<THREE.Group | null>, shin: RefObject<THREE.Group | null>, x: number) => (
     <group ref={r} position={[x * u, 12 * u, 0]}>
-      <Box p={[0, -6 * u, 0]} s={[4 * u, 12 * u, 4 * u]} m={m.silver} />
-      <Box p={[0, -5 * u, 0]} s={[4.4 * u, 1.5 * u, 4.4 * u]} m={m.dark} />
-      <Box p={[0, -5 * u, 2.25 * u]} s={[2 * u, 2 * u, 0.4 * u]} m={m.gold} />
-      <Box p={[0, -11 * u, 0.4 * u]} s={[4.4 * u, 2 * u, 5 * u]} m={m.dark} />
-      <Box p={[0, -2 * u, 0]} s={[4.3 * u, 1 * u, 4.3 * u]} m={m.dark} />
+      <Box p={[0, -3 * u, 0]} s={[4 * u, 6 * u, 4 * u]} m={m.silver} />
+      <Box p={[0, -1 * u, 0]} s={[4.3 * u, 1 * u, 4.3 * u]} m={m.dark} />
+      <group ref={shin} position={[0, -THIGH, 0]}>
+        <Box p={[0, -3 * u, 0]} s={[3.9 * u, 6 * u, 3.9 * u]} m={m.silver} />
+        <Box p={[0, 0, 0]} s={[4.4 * u, 1.6 * u, 4.4 * u]} m={m.dark} />
+        <Box p={[0, 0, 2.25 * u]} s={[2 * u, 2 * u, 0.4 * u]} m={m.gold} />
+        <Box p={[0, -5 * u, 0.4 * u]} s={[4.4 * u, 2 * u, 5 * u]} m={m.dark} />
+      </group>
     </group>
   );
-  const arm = (r: RefObject<THREE.Group | null>, side: -1 | 1, children?: React.ReactNode) => (
-    <group ref={r} position={[side * 6 * u, 11 * u, 0]}>
-      <Box p={[0, -5 * u, 0]} s={[4 * u, 12 * u, 4 * u]} m={m.silver} />
+  const arm = (r: RefObject<THREE.Group | null>, fore: RefObject<THREE.Group | null>, side: -1 | 1, children?: React.ReactNode) => (
+    <group ref={r} position={[side * 6 * u, SHOULDER_Y, 0]}>
+      <Box p={[0, -2 * u, 0]} s={[4 * u, 6 * u, 4 * u]} m={m.silver} />
       <Box p={[side * 0.3 * u, 0, 0]} s={[5.2 * u, 3.4 * u, 5.2 * u]} m={m.dark} />
       <Box p={[side * 0.5 * u, 1.5 * u, 0]} s={[4.6 * u, 1 * u, 4.6 * u]} m={m.gold} />
-      <Box p={[0, -9.5 * u, 0]} s={[4.5 * u, 3 * u, 4.5 * u]} m={m.dark} />
-      {children}
+      <group ref={fore} position={[0, -UPPER_ARM, 0]}>
+        <Box p={[0, 0, 0]} s={[4.3 * u, 1.8 * u, 4.3 * u]} m={m.dark} />
+        <Box p={[0, 0, -2.2 * u]} s={[1.6 * u, 1.6 * u, 0.5 * u]} m={m.gold} />
+        <Box p={[0, -2.5 * u, 0]} s={[3.8 * u, 5 * u, 3.8 * u]} m={m.silver} />
+        <Box p={[0, -4.5 * u, 0]} s={[4.5 * u, 3 * u, 4.5 * u]} m={m.dark} />
+        {children}
+      </group>
     </group>
   );
-
   return (
     <group>
       <group ref={root}>
-        {leg(legL, -2)}
-        {leg(legR, 2)}
+        {leg(legL, shinL, -2)}
+        {leg(legR, shinR, 2)}
         {/* everything above the waist pivots at the hips */}
         <group ref={hips} position={[0, 12 * u, 0]}>
           <Box p={[0, 6 * u, 0]} s={[8 * u, 12 * u, 4 * u]} m={m.silver} />
@@ -142,7 +174,9 @@ export function EnemyModel({ poseRef }: { poseRef: RefObject<Pose> }) {
           <Box p={[0, 1.5 * u, 0]} s={[8.6 * u, 1.6 * u, 4.6 * u]} m={m.grip} />
           <Box p={[0, 1.5 * u, 2.35 * u]} s={[1.8 * u, 1.8 * u, 0.4 * u]} m={m.gold} />
           <Box p={[0, -0.5 * u, 2.1 * u]} s={[4 * u, 3 * u, 0.4 * u]} m={m.cloth} />
-          <Box p={[0, 5 * u, -2.3 * u]} s={[7.5 * u, 13 * u, 0.4 * u]} m={m.cloth} />
+          <group ref={cape} position={[0, 11.5 * u, -2.3 * u]}>
+            <Box p={[0, -6.5 * u, 0]} s={[7.5 * u, 13 * u, 0.4 * u]} m={m.cloth} />
+          </group>
           {/* back scabbard strap + sheathed sword (hilt over right shoulder) */}
           <group position={[0, 6 * u, -2.7 * u]} rotation={[0, 0, 0.75]}>
             <Box p={[0, 0, 0]} s={[1.2 * u, 15 * u, 0.4 * u]} m={m.grip} />
@@ -150,9 +184,9 @@ export function EnemyModel({ poseRef }: { poseRef: RefObject<Pose> }) {
           <group ref={backSword} position={[2.6 * u, 11.5 * u, -3.1 * u]} rotation={[0, 0, Math.PI - 0.65]}>
             <group rotation={[0, Math.PI / 2, 0]}><Sword m={m} /></group>
           </group>
-          {arm(armL, -1)}
-          {arm(armR, 1,
-            <group ref={handSocket} position={[0, -10 * u, 0]}>
+          {arm(armL, foreL, -1)}
+          {arm(armR, foreR, 1,
+            <group ref={handSocket} position={[0, -FOREARM, 0]}>
               <group position={[0, -GRIP_TOP, 0]}><Sword m={m} /></group>
             </group>,
           )}

@@ -9,7 +9,8 @@ function bladeHitsHead(p: Pose): boolean {
   const hips = new THREE.Object3D(); hips.position.y = 12 * u + p.hipsY; hips.rotation.set(p.hipsRx, p.hipsRy, 0); root.add(hips);
   const head = new THREE.Object3D(); head.position.y = 12 * u; head.rotation.set(p.headRx, p.headRy, 0); hips.add(head);
   const arm = new THREE.Object3D(); arm.position.set(6 * u, 11 * u, 0); arm.rotation.set(p.armRRx, p.armRRy, p.armRRz); hips.add(arm);
-  const sock = new THREE.Object3D(); sock.position.y = -10 * u; sock.rotation.set(p.swordRx, 0, p.swordRz); arm.add(sock);
+  const fore = new THREE.Object3D(); fore.position.y = -5 * u; fore.rotation.x = p.elbowR; arm.add(fore);
+  const sock = new THREE.Object3D(); sock.position.y = -5 * u; sock.rotation.set(p.swordRx, 0, p.swordRz); fore.add(sock);
   root.updateMatrixWorld(true);
   const m = 4.6 * u;
   for (let y = 4.6; y <= 22; y += 0.5) {
@@ -33,11 +34,12 @@ describe("sword never passes through the helmet", () => {
   }
 });
 
-import { lerpPose } from "../game/enemy/animations";
+import { isLocked, lerpPose } from "../game/enemy/animations";
 describe("switching between animations never drags the sword through the helmet", () => {
   it("all clip-to-clip cross-fades", () => {
     const bad: string[] = [];
-    for (const a of CLIPS) for (const b of CLIPS) for (let f = 0; f <= 1; f += 0.25) {
+    for (const a of CLIPS) for (const b of CLIPS) for (let f = 0; f <= 1; f += 0.05) {
+      if (isLocked(a, f)) continue; // player defers switches inside a locked window
       const from = sampleClip(a, a.duration * f), to = sampleClip(b, 0);
       for (let w = 0; w <= 1; w += 0.05) {
         const p = lerpPose(from, to, w, to.socket);

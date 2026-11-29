@@ -31,4 +31,12 @@ describe("enemy animations", () => {
     const t = p.time; p.update(0.5);
     expect(p.time).toBe(t);
   });
+  it("a request during the draw waits until the sword is out", () => {
+    const p = new AnimationPlayer();
+    p.play("draw"); p.update(0.5);
+    p.play("slash1");
+    expect(p.clip.id).toBe("draw");
+    for (let i = 0; i < 40; i++) p.update(0.05);
+    expect(p.clip.id).toBe("slash1");
+  });
 });
