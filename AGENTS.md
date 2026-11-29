@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Enemy character
+- Enemy animation data and `AnimationPlayer` live in `src/game/enemy/animations.ts` (pure TS, no React/three) so the future Enemy AI can call `play(id)` directly; `EnemyModel` only reads a pose ref. Why: keep rig/clips modular and testable.
+- The sword is one `Sword` component shown in exactly one socket (back, hand, ground), chosen per keyframe by `pose.socket`. Why: one source of truth for attachment.
