@@ -32,3 +32,5 @@ use the editor.
 ## Enemy character
 - Enemy animation data and `AnimationPlayer` live in `src/game/enemy/animations.ts` (pure TS, no React/three) so the future Enemy AI can call `play(id)` directly; `EnemyModel` only reads a pose ref. Why: keep rig/clips modular and testable.
 - The sword is one `Sword` component shown in exactly one socket (back, hand, ground), chosen per keyframe by `pose.socket`. Why: one source of truth for attachment.
+- Arms and legs are two-bone chains (shoulder→elbow, hip→knee); the off hand reaches the hilt with analytic two-bone IK in `EnemyModel` when `pose.twoHand` > 0. Why: real elbow/knee bends without hand-authoring the off arm.
+- Clips with the sword behind the head (draw, sheath) declare a `lock` window; `AnimationPlayer.play()` queues requests made inside it. Why: cross-fading out mid-draw drags the blade through the helmet (enforced by `src/test/enemy-sword-clearance.test.ts`).
