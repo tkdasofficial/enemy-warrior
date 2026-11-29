@@ -32,3 +32,18 @@ describe("sword never passes through the helmet", () => {
     });
   }
 });
+
+import { lerpPose } from "../game/enemy/animations";
+describe("switching between animations never drags the sword through the helmet", () => {
+  it("all clip-to-clip cross-fades", () => {
+    const bad: string[] = [];
+    for (const a of CLIPS) for (const b of CLIPS) for (let f = 0; f <= 1; f += 0.25) {
+      const from = sampleClip(a, a.duration * f), to = sampleClip(b, 0);
+      for (let w = 0; w <= 1; w += 0.05) {
+        const p = lerpPose(from, to, w, to.socket);
+        if (p.socket === "hand" && bladeHitsHead(p)) { bad.push(`${a.id}@${f}->${b.id}`); break; }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+});
