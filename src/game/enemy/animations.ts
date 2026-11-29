@@ -25,8 +25,8 @@ const P = (p: Partial<Pose>, from: Pose = BASE_POSE): Pose => ({ ...from, ...p }
 
 /** Both hands on the hilt, blade raised upward. */
 export const COMBAT_POSE = P({
-  socket: "hand", armRRx: -1.9, armRRz: -0.45, armLRx: -1.9, armLRz: 0.45,
-  twoHand: 1, swordRx: Math.PI / 2, swordRz: 0.45, legLRx: -0.3, legRRx: 0.25, hipsY: -0.04, hipsRx: 0.05,
+  socket: "hand", armRRx: -1.75, armRRz: -0.45, armLRx: -1.75, armLRz: 0.45,
+  twoHand: 1, swordRx: 1.9, swordRz: 0.45, legLRx: -0.3, legRRx: 0.25, hipsY: -0.04, hipsRx: 0.05,
 });
 /** One hand, blade pointed down and forward. */
 export const LOWERED_POSE = P({
@@ -65,8 +65,9 @@ export const CLIPS: Clip[] = [
   { id: "slash1", label: "Slash 1 (Overhead)", duration: 1.0, loop: false, keys: [
     K(0, COMBAT_POSE),
     // wind-up: blade cocked up and back over the head
-    K(0.35, P({ armRRx: -2.5, armLRx: -2.5, swordRx: 1.4, hipsRx: -0.12, headRx: -0.1, legLRx: -0.2, legRRx: 0.3 }, COMBAT_POSE)),
-    K(0.42, P({ armRRx: -2.6, armLRx: -2.6, swordRx: 1.35, hipsRx: -0.14, headRx: -0.12, legLRx: -0.2, legRRx: 0.3 }, COMBAT_POSE)),
+    K(0.15, P({ armRRx: -2.0, armRRz: 0.15, armLRx: -2.0, swordRx: 2.0, swordRz: 0.1, hipsRy: 0.12, headRy: -0.15 }, COMBAT_POSE)),
+    K(0.35, P({ armRRx: -2.55, armRRz: 0.4, armLRx: -2.5, swordRx: 1.4, swordRz: -0.1, hipsRx: -0.12, hipsRy: 0.25, headRy: -0.3, legLRx: -0.2, legRRx: 0.3 }, COMBAT_POSE)),
+    K(0.42, P({ armRRx: -2.6, armRRz: 0.42, armLRx: -2.55, swordRx: 1.35, swordRz: -0.1, hipsRx: -0.14, hipsRy: 0.28, headRy: -0.32, legLRx: -0.2, legRRx: 0.3 }, COMBAT_POSE)),
     // fast chop down, wrists snap so the blade follows through forward
     K(0.58, P({ armRRx: -0.9, armLRx: -0.9, swordRx: 2.2, hipsRx: 0.25, legLRx: -0.55, legRRx: 0.4, hipsY: -0.08 }, COMBAT_POSE)),
     K(0.7, SLASH_LOW),
@@ -75,8 +76,8 @@ export const CLIPS: Clip[] = [
   { id: "slash2", label: "Slash 2 (Diagonal)", duration: 1.0, loop: false, keys: [
     K(0, COMBAT_POSE),
     // wind-up high over the sword-side shoulder
-    K(0.35, P({ armRRx: -2.4, armRRz: -0.9, armLRx: -2.4, swordRx: 1.5, swordRz: 0.9, hipsRy: 0.6, headRy: -0.25, legRRx: 0.35 }, COMBAT_POSE)),
-    K(0.42, P({ armRRx: -2.45, armRRz: -0.95, armLRx: -2.45, swordRx: 1.45, swordRz: 0.95, hipsRy: 0.65, headRy: -0.3, legRRx: 0.35 }, COMBAT_POSE)),
+    K(0.35, P({ armRRx: -2.4, armRRz: 0.75, armLRx: -2.4, swordRx: 1.5, swordRz: -0.3, hipsRy: 0.6, headRy: -0.25, legRRx: 0.35 }, COMBAT_POSE)),
+    K(0.42, P({ armRRx: -2.45, armRRz: 0.8, armLRx: -2.45, swordRx: 1.45, swordRz: -0.35, hipsRy: 0.65, headRy: -0.3, legRRx: 0.35 }, COMBAT_POSE)),
     // cut across the body to the opposite hip
     K(0.6, P({ armRRx: -0.8, armRRz: 0.15, armLRx: -0.8, swordRx: 2.3, swordRz: -0.2, hipsRy: -0.65, hipsRx: 0.22, headRy: 0.2, legLRx: -0.5, legRRx: 0.4, hipsY: -0.06 }, COMBAT_POSE)),
     K(0.72, P({ armRRx: -0.65, armRRz: 0.2, armLRx: -0.65, swordRx: 2.45, swordRz: -0.25, hipsRy: -0.7, hipsRx: 0.25, headRy: 0.2, legLRx: -0.5, legRRx: 0.4, hipsY: -0.08 }, COMBAT_POSE)),
