@@ -2,6 +2,7 @@ import { useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Pose } from "./animations";
+import { solveRig, UPPER_ARM, SHOULDER_Y } from "./rig";
 
 export function pixelTexture(base: string, vary: string[], size = 16) {
   const c = document.createElement("canvas");
@@ -46,8 +47,6 @@ function useMats() {
 type Mats = ReturnType<typeof useMats>;
 
 /** Attachable sword. Origin = centre of the (two-hand) grip; blade runs along +Y, edges face ±Z. */
-export const GRIP_TOP = 1.8 * u; // where the sword hand closes (socket offset)
-export const GRIP_LOW = -2.2 * u; // where the off hand closes
 export function Sword({ m }: { m: Mats }) {
   return (
     <group>
@@ -62,14 +61,7 @@ export function Sword({ m }: { m: Mats }) {
   );
 }
 
-const _t = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _down = new THREE.Vector3(0, -1, 0);
-const _e = new THREE.Vector3(), _pole = new THREE.Vector3();
-export const SHOULDER_Y = 11 * u;
-export const UPPER_ARM = 5 * u; // shoulder pivot -> elbow pivot
-export const FOREARM = 5 * u; // elbow pivot -> fist centre
 export const THIGH = 6 * u; // hip pivot -> knee pivot
-const OFF_SHOULDER = new THREE.Vector3(-6 * u, SHOULDER_Y, 0);
-const OFF_POLE = new THREE.Vector3(-1, -0.7, -0.4).normalize(); // elbow points out/down/back
 
 /** Blocky Enemy. Reads poseRef every frame; knows nothing about which clip is playing. */
 export function EnemyModel({ poseRef }: { poseRef: RefObject<Pose> }) {
@@ -79,14 +71,12 @@ export function EnemyModel({ poseRef }: { poseRef: RefObject<Pose> }) {
   const foreL = useRef<THREE.Group>(null), foreR = useRef<THREE.Group>(null);
   const legL = useRef<THREE.Group>(null), legR = useRef<THREE.Group>(null);
   const shinL = useRef<THREE.Group>(null), shinR = useRef<THREE.Group>(null), cape = useRef<THREE.Group>(null);
-  const handSocket = useRef<THREE.Group>(null), backSword = useRef<THREE.Group>(null), groundSword = useRef<THREE.Group>(null);
+  const heldSword = useRef<THREE.Group>(null), backSword = useRef<THREE.Group>(null), groundSword = useRef<THREE.Group>(null);
 
   useFrame(() => {
     const p = poseRef.current;
     if (!p || !root.current || !hips.current || !head.current || !armL.current || !armR.current || !legL.current || !legR.current) return;
     if (!foreL.current || !foreR.current || !shinL.current || !shinR.current) return;
-    foreL.current.rotation.set(p.elbowL, 0, 0);
-    foreR.current.rotation.set(p.elbowR, 0, 0);
     shinL.current.rotation.x = p.kneeL;
     shinR.current.rotation.x = p.kneeR;
     legL.current.position.y = 12 * u + p.hipsY;
@@ -97,38 +87,17 @@ export function EnemyModel({ poseRef }: { poseRef: RefObject<Pose> }) {
     hips.current.position.y = 12 * u + p.hipsY;
     hips.current.rotation.set(p.hipsRx, p.hipsRy, 0);
     head.current.rotation.set(p.headRx, p.headRy, 0);
-    armL.current.rotation.set(p.armLRx, p.armLRy, p.armLRz);
-    armR.current.rotation.set(p.armRRx, p.armRRy, p.armRRz);
     legL.current.rotation.x = p.legLRx;
     legR.current.rotation.x = p.legRRx;
-    if (handSocket.current) {
-      handSocket.current.visible = p.socket === "hand";
-      handSocket.current.rotation.set(p.swordRx, 0, p.swordRz);
-    }
-    // Two-handed grip: aim the off arm so its fist lands on the lower grip.
-    if (p.socket === "hand" && p.twoHand > 0.001 && handSocket.current) {
-      root.current.updateMatrixWorld(true);
-      _t.set(0, GRIP_LOW - GRIP_TOP, 0);
-      handSocket.current.localToWorld(_t);
-      hips.current.worldToLocal(_t);
-      // two-bone IK (shoulder -> elbow -> fist), elbow bent toward OFF_POLE
-      _s.copy(_t).sub(OFF_SHOULDER);
-      const d = Math.min(_s.length(), (UPPER_ARM + FOREARM) * 0.999);
-      _s.normalize();
-      const along = (d * d + UPPER_ARM * UPPER_ARM - FOREARM * FOREARM) / (2 * d);
-      const side = Math.sqrt(Math.max(UPPER_ARM * UPPER_ARM - along * along, 0));
-      _pole.copy(OFF_POLE).addScaledVector(_s, -OFF_POLE.dot(_s)).normalize();
-      _e.copy(OFF_SHOULDER).addScaledVector(_s, along).addScaledVector(_pole, side);
-      const w = Math.min(p.twoHand, 1);
-      _q.setFromUnitVectors(_down, _e.clone().sub(OFF_SHOULDER).normalize());
-      armL.current.quaternion.slerp(_q, w);
-      armL.current.updateMatrixWorld(true);
-      // forearm: aim from elbow at the grip, in upper-arm space
-      hips.current.localToWorld(_t);
-      armL.current.worldToLocal(_t);
-      _t.y += UPPER_ARM;
-      _q.setFromUnitVectors(_down, _t.normalize());
-      foreL.current.quaternion.slerp(_q, w);
+    // Arms + held sword come from the shared rig solver (FK, or two-hand IK on the authored sword).
+    const rig = solveRig(p);
+    armR.current.quaternion.copy(rig.armR.upper);
+    foreR.current.quaternion.copy(rig.armR.fore);
+    armL.current.quaternion.copy(rig.armL.upper);
+    foreL.current.quaternion.copy(rig.armL.fore);
+    if (heldSword.current) {
+      heldSword.current.visible = !!rig.sword;
+      if (rig.sword) { heldSword.current.position.copy(rig.sword.pos); heldSword.current.quaternion.copy(rig.sword.quat); }
     }
     if (backSword.current) backSword.current.visible = p.socket === "back";
     if (groundSword.current) groundSword.current.visible = p.socket === "ground";
@@ -148,14 +117,14 @@ export function EnemyModel({ poseRef }: { poseRef: RefObject<Pose> }) {
   );
   const arm = (r: RefObject<THREE.Group | null>, fore: RefObject<THREE.Group | null>, side: -1 | 1, children?: React.ReactNode) => (
     <group ref={r} position={[side * 6 * u, SHOULDER_Y, 0]}>
-      <Box p={[0, -2 * u, 0]} s={[4 * u, 6 * u, 4 * u]} m={m.silver} />
+      <Box p={[0, -2.25 * u, 0]} s={[4 * u, 6.5 * u, 4 * u]} m={m.silver} />
       <Box p={[side * 0.3 * u, 0, 0]} s={[5.2 * u, 3.4 * u, 5.2 * u]} m={m.dark} />
       <Box p={[side * 0.5 * u, 1.5 * u, 0]} s={[4.6 * u, 1 * u, 4.6 * u]} m={m.gold} />
       <group ref={fore} position={[0, -UPPER_ARM, 0]}>
         <Box p={[0, 0, 0]} s={[4.3 * u, 1.8 * u, 4.3 * u]} m={m.dark} />
         <Box p={[0, 0, -2.2 * u]} s={[1.6 * u, 1.6 * u, 0.5 * u]} m={m.gold} />
-        <Box p={[0, -2.5 * u, 0]} s={[3.8 * u, 5 * u, 3.8 * u]} m={m.silver} />
-        <Box p={[0, -4.5 * u, 0]} s={[4.5 * u, 3 * u, 4.5 * u]} m={m.dark} />
+        <Box p={[0, -2.6 * u, 0]} s={[3.8 * u, 5.2 * u, 3.8 * u]} m={m.silver} />
+        <Box p={[0, -5 * u, 0]} s={[4.5 * u, 3 * u, 4.5 * u]} m={m.dark} />
         {children}
       </group>
     </group>
@@ -185,11 +154,8 @@ export function EnemyModel({ poseRef }: { poseRef: RefObject<Pose> }) {
             <group rotation={[0, Math.PI / 2, 0]}><Sword m={m} /></group>
           </group>
           {arm(armL, foreL, -1)}
-          {arm(armR, foreR, 1,
-            <group ref={handSocket} position={[0, -FOREARM, 0]}>
-              <group position={[0, -GRIP_TOP, 0]}><Sword m={m} /></group>
-            </group>,
-          )}
+          {arm(armR, foreR, 1)}
+          <group ref={heldSword}><Sword m={m} /></group>
           <group ref={head} position={[0, 12 * u, 0]}>
             <Box p={[0, 4 * u, 0]} s={[8 * u, 8 * u, 8 * u]} m={m.silver} />
             <Box p={[0, 4.5 * u, 4.05 * u]} s={[6 * u, 1.2 * u, 0.2 * u]} m={m.visor} />
