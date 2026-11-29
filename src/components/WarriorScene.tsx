@@ -125,9 +125,9 @@ function Warrior({ mode }: { mode: Mode }) {
             <Box p={[0, -3 * u, 0]} s={[1.8 * u, 1.4 * u, 1.8 * u]} m={mats.gold} />
             <Box p={[0, 3 * u, 0]} s={[1 * u, 1 * u, 1 * u]} m={mats.gem} />
             <Box p={[0, 3 * u, 0]} s={[7 * u, 1.2 * u, 1.4 * u]} m={mats.gold} />
-            <Box p={[0, 11.5 * u, 0]} s={[2.2 * u, 16 * u, 0.5 * u]} m={mats.blade} />
+            <Box p={[0, 11.5 * u, 0]} s={[0.5 * u, 16 * u, 2.2 * u]} m={mats.blade} />
             <Box p={[0, 11.5 * u, 0]} s={[0.6 * u, 15 * u, 0.6 * u]} m={mats.edge} />
-            <Box p={[0, 20 * u, 0]} s={[1.2 * u, 1.5 * u, 0.5 * u]} m={mats.blade} />
+            <Box p={[0, 20 * u, 0]} s={[0.5 * u, 1.5 * u, 1.2 * u]} m={mats.blade} />
           </group>
         </group>
         {/* helmet */}
