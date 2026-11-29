@@ -46,6 +46,9 @@ export default function WarriorScene() {
   const [clipId, setClipId] = useState("idle");
   const [playing, setPlaying] = useState(true);
   useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __enemy: AnimationPlayer }).__enemy = player;
+  }, [player]);
+  useEffect(() => {
     const id = setInterval(() => setPlaying(player.playing), 200);
     return () => clearInterval(id);
   }, [player]);
@@ -92,8 +95,15 @@ export default function WarriorScene() {
             >
               Reset
             </button>
-            <div className="h-2 min-w-0 overflow-hidden rounded bg-white/20">
-              <div ref={barRef} className="h-full bg-amber-400" style={{ width: "0%" }} />
+            <div className="relative h-4 min-w-0">
+              <div className="absolute inset-x-0 top-1 h-2 overflow-hidden rounded bg-white/20">
+                <div ref={barRef} className="h-full bg-amber-400" style={{ width: "0%" }} />
+              </div>
+              <input
+                type="range" min={0} max={1000} defaultValue={0} aria-label="Scrub animation"
+                onChange={(e) => { player.pause(); player.seek(Number(e.target.value) / 1000); setPlaying(false); }}
+                className="absolute inset-0 h-4 w-full cursor-pointer opacity-0"
+              />
             </div>
           </div>
         </div>
